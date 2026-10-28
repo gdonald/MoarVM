@@ -105,7 +105,10 @@ The following environment variables are respected:\n\
     MVM_COVERAGE_CONTROL        If set to 1, non-de-duping coverage started with nqp::coveragecontrol(1),\n\
                                   if set to 2, non-de-duping coverage started right away\n\
     MVM_COVERAGE_FILES          Comma-separated list of substrings. Source files whose path contains\n\
-                                  at least one of them are instrumented for coverage (default: all files)\n"
+                                  at least one of them are instrumented for coverage (default: all files)\n\
+    MVM_COVERAGE_SKIP_FILES     Comma-separated list of substrings. Source files whose path contains\n\
+                                  at least one of them are not instrumented for coverage. Skipping\n\
+                                  wins over MVM_COVERAGE_FILES (default: skip nothing)\n"
     TELEMEH_USAGE;
 
 static int cmp_flag(const void *key, const void *value)

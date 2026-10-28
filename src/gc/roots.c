@@ -72,6 +72,10 @@ void MVM_gc_root_add_instance_roots_to_worklist(MVMThreadContext *tc, MVMGCWorkl
     add_collectable(tc, worklist, snapshot, tc->instance->compiler_registry, "Compiler registry");
     add_collectable(tc, worklist, snapshot, tc->instance->hll_syms, "HLL symbols");
     add_collectable(tc, worklist, snapshot, tc->instance->clargs, "Command line args");
+    add_collectable(tc, worklist, snapshot, tc->instance->coverage_file_filters,
+        "Coverage file filters");
+    add_collectable(tc, worklist, snapshot, tc->instance->coverage_file_skip_filters,
+        "Coverage file skip filters");
 
     add_collectable(tc, worklist, snapshot, tc->instance->event_loop_thread,
         "Event loop thread");

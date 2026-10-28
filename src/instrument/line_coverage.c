@@ -4,17 +4,29 @@
 #define snprintf _snprintf
 #endif
 
+/* Returns 1 if any filter in the list is a substring of the filename. */
+static int filename_matches_any(MVMThreadContext *tc, MVMString *filename, MVMObject *filters) {
+    MVMuint64 elems = MVM_repr_elems(tc, filters);
+    MVMuint64 i;
+
+    for (i = 0; i < elems; i++) {
+        MVMString *filter = (MVMString *)MVM_repr_at_pos_o(tc, filters, i);
+        if (MVM_string_index(tc, filename, filter, 0) >= 0)
+            return 1;
+    }
+
+    return 0;
+}
+
 /* Returns 1 if no filter is configured or the static frame's source file
- * passes the configured filter, 0 otherwise. */
+ * passes the configured filters, 0 otherwise. A file matching both lists is
+ * skipped. */
 static int sf_passes_file_filter(MVMThreadContext *tc, MVMStaticFrame *sf) {
     MVMInstance *inst = tc->instance;
     MVMBytecodeAnnotation *ann;
     MVMString *filename;
-    char *encoded;
-    int matched = 0;
-    MVMuint32 i;
 
-    if (inst->coverage_file_filter_count == 0)
+    if (!inst->coverage_file_filters && !inst->coverage_file_skip_filters)
         return 1;
 
     /* Get the static frame's primary filename: */
@@ -28,19 +40,12 @@ static int sf_passes_file_filter(MVMThreadContext *tc, MVMStaticFrame *sf) {
     filename = MVM_cu_string(tc, sf->body.cu, ann->filename_string_heap_index);
     MVM_free(ann);
 
-    /* Encode so we can run strstr on it. */
-    encoded = MVM_string_utf8_encode_C_string(tc, filename);
+    if (inst->coverage_file_skip_filters
+            && filename_matches_any(tc, filename, inst->coverage_file_skip_filters))
+        return 0;
 
-    /* Match if any one of the configured substrings is found. */
-    for (i = 0; i < inst->coverage_file_filter_count; i++) {
-        if (strstr(encoded, inst->coverage_file_filters[i])) {
-            matched = 1;
-            break;
-        }
-    }
-
-    MVM_free(encoded);
-    return matched;
+    return !inst->coverage_file_filters
+        || filename_matches_any(tc, filename, inst->coverage_file_filters);
 }
 
 static void instrument_graph_with_breakpoints(MVMThreadContext *tc, MVMSpeshGraph *g) {

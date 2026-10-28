@@ -72,6 +72,13 @@ contains at least one of the substrings are instrumented for coverage. Other fil
 incur no coverage overhead. Unset or empty means instrument everything
 (the default). Has no effect unless C<MVM_COVERAGE_LOG> is also set.
 
+=item MVM_COVERAGE_SKIP_FILES
+
+A comma-separated list of substrings, in the same form as C<MVM_COVERAGE_FILES>.
+Source files whose path contains at least one of the substrings are left
+uninstrumented. A file matching both lists is skipped. Setting both is not an
+error. Has no effect unless C<MVM_COVERAGE_LOG> is also set.
+
 =back
 
 =head1 REPORTING BUGS

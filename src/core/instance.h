@@ -552,9 +552,10 @@ struct MVMInstance {
     FILE *coverage_log_fh;
     MVMuint32  coverage_control;
 
-    /* Filters for coverage instrumentation. */
-    char     **coverage_file_filters;
-    MVMuint32  coverage_file_filter_count;
+    /* Filters for coverage instrumentation: MVMArrays of MVMString, or NULL
+     * when the environment variable that populates them is unset. */
+    MVMObject *coverage_file_filters;
+    MVMObject *coverage_file_skip_filters;
 
     /* The time it takes to run the profiler instrumentation. */
     MVMuint64 profiling_overhead;

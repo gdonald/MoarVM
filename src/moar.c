@@ -99,6 +99,42 @@ make_uv_key() {
 }
 #endif
 
+/* Parses a comma-delimited list of substrings out of the named environment
+ * variable into an MVMArray of MVMStrings. Empty elements are dropped, so
+ * "a,,b" is two filters. Returns NULL when the variable is unset or yields no
+ * filters, which callers read as "no filtering configured". */
+static MVMObject * parse_coverage_filters(MVMThreadContext *tc, const char *env_var) {
+    const char *value = getenv(env_var);
+    MVMObject *filters;
+
+    if (!value || !value[0])
+        return NULL;
+
+    filters = MVM_repr_alloc_init(tc, tc->instance->boot_types.BOOTArray);
+
+    MVMROOT(tc, filters) {
+        const char *tok = value;
+        const char *p;
+
+        for (p = value; ; p++) {
+            if (*p == ',' || *p == '\0') {
+                if (p > tok) {
+                    MVMString *filter = MVM_string_utf8_decode(tc,
+                        tc->instance->VMString, tok, p - tok);
+                    MVM_repr_push_o(tc, filters, (MVMObject *)filter);
+                }
+
+                if (*p == '\0')
+                    break;
+
+                tok = p + 1;
+            }
+        }
+    }
+
+    return MVM_repr_elems(tc, filters) ? filters : NULL;
+}
+
 /* Create a new instance of the VM. */
 MVMInstance * MVM_vm_create_instance(void) {
     MVMInstance *instance;
@@ -464,44 +500,10 @@ MVMInstance * MVM_vm_create_instance(void) {
             instance->coverage_control = 0;
         }
 
-        /* Parse coverage file filters. */
-        {
-            char *coverage_files = getenv("MVM_COVERAGE_FILES");
-
-            if (coverage_files && coverage_files[0]) {
-                char **filters;
-                char *p;
-                char *tok = coverage_files;
-                MVMuint32 count = 1;
-                MVMuint32 i = 0;
-                int last;
-
-                /* Count comma-delimited substrings. */
-                for (p = coverage_files; *p; p++)
-                    if (*p == ',') count++;
-
-                filters = MVM_malloc(count * sizeof(char *));
-
-                /* Replace commas with \0 and store pointers to non-empty substrings. */
-                for (p = coverage_files; ; p++) {
-                    if (*p == ',' || *p == '\0') {
-                        last = (*p == '\0');
-                        *p = '\0';
-
-                        if (tok[0])
-                            filters[i++] = tok;
-
-                        if (last) break;
-
-                        tok = p + 1;
-                    }
-                }
-
-                /* Assign filters. */
-                instance->coverage_file_filters = filters;
-                instance->coverage_file_filter_count = i;
-            }
-        }
+        instance->coverage_file_filters =
+            parse_coverage_filters(instance->main_thread, "MVM_COVERAGE_FILES");
+        instance->coverage_file_skip_filters =
+            parse_coverage_filters(instance->main_thread, "MVM_COVERAGE_SKIP_FILES");
     }
     else {
         instance->coverage_logging = 0;
@@ -808,9 +810,6 @@ void MVM_vm_destroy_instance(MVMInstance *instance) {
     if (instance->jit_breakpoints) {
         MVM_VECTOR_DESTROY(instance->jit_breakpoints);
     }
-
-    /* Clean up coverage file filters */
-    MVM_free(instance->coverage_file_filters);
 
     /* Clean up cross-thread-write-logging mutex */
     uv_mutex_destroy(&instance->mutex_cross_thread_write_logging);
