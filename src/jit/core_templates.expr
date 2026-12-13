@@ -3045,6 +3045,12 @@
       (^deopt_one $2))
     (copy $check)))
 
+(template: sp_guardconsttype
+  (let: (($check (copy $1)))
+    (when (any (zr $check) (ne (^stable $check) (^spesh_slot_value $2)))
+       (^deopt_one $3))
+    (copy $check)))
+
 
 # MVMCompUnit *dep = (MVMCompUnit *)tc->cur_frame->effective_spesh_slots[GET_UI16(cur_op, 2)];
 # MVMuint16 idx = GET_UI32(cur_op, 4);

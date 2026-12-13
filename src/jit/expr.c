@@ -816,6 +816,7 @@ MVMJitExprTree * MVM_jit_expr_tree_build(MVMThreadContext *tc, MVMJitGraph *jg, 
         case MVM_OP_sp_guardsfouter:
         case MVM_OP_sp_guardjustconc:
         case MVM_OP_sp_guardjusttype:
+        case MVM_OP_sp_guardconsttype:
             /* If we deopt, then all values must be stored to memory, otherwise
              * the interpreter can't see them */
             active_values_flush(tc, tree, values, sg->num_locals);

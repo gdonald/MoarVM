@@ -615,6 +615,11 @@ static int translate_dispatch_program(MVMThreadContext *tc, MVMSpeshGraph *g,
     MVMSpeshOperand *temporaries = MVM_spesh_alloc(tc, g,
             sizeof(MVMSpeshOperand) * dp->num_temporaries);
 
+    /* Which temporaries hold a constant object. A type guard on one of
+     * those must stay, since rebless can change the constant's type. */
+    MVMuint8 *temp_is_constant = MVM_spesh_alloc(tc, g, dp->num_temporaries);
+    memset(temp_is_constant, 0, dp->num_temporaries);
+
     /* Registers that we have allocated, and should release after the
      * emitting of the dispatch program. (Since the temporaries could get
      * reused for something else and another register aliased there, we
@@ -761,7 +766,11 @@ static int translate_dispatch_program(MVMThreadContext *tc, MVMSpeshGraph *g,
                 MVMCollectable *wanted_st = dp->gc_constants[op->temp_guard.checkee];
                 MVMSpeshFacts *facts = MVM_spesh_get_facts(tc, g,
                     temporaries[op->temp_guard.temp]);
-                if ((facts->flags & MVM_SPESH_FACT_KNOWN_TYPE) &&
+                if (temp_is_constant[op->temp_guard.temp])
+                    temporaries[op->temp_guard.temp] = emit_guard(tc, g, bb, &insert_after,
+                            MVM_OP_sp_guardconsttype, temporaries[op->temp_guard.temp],
+                            wanted_st, deopt_ann, &reused_deopt_ann);
+                else if ((facts->flags & MVM_SPESH_FACT_KNOWN_TYPE) &&
                         STABLE(facts->type) == (MVMSTable *)wanted_st)
                     MVM_spesh_use_facts(tc, g, facts);
                 else
@@ -890,6 +899,7 @@ static int translate_dispatch_program(MVMThreadContext *tc, MVMSpeshGraph *g,
                 temporaries[op->load.temp] = temp;
                 MVM_VECTOR_PUSH(allocated_temps, temp);
                 emit_load_spesh_slot(tc, g, bb, &insert_after, temp, value);
+                temp_is_constant[op->load.temp] = reg_kind == MVM_reg_obj;
                 break;
             }
             case MVMDispOpcodeLoadConstantInt: {

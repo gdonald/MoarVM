@@ -5706,6 +5706,18 @@ void MVM_interp_run(MVMThreadContext *tc, void (*initial_invoke)(MVMThreadContex
                     target->o = check;
                 goto NEXT;
             }
+            OP(sp_guardconsttype): {
+                MVMRegister *target = &GET_REG(cur_op, 0);
+                MVMObject *check = GET_REG(cur_op, 2).o;
+                MVMSTable *want  = (MVMSTable *)tc->cur_frame
+                    ->effective_spesh_slots[GET_UI16(cur_op, 4)];
+                cur_op += 10;
+                if (!check || STABLE(check) != want)
+                    MVM_spesh_deopt_one(tc, GET_UI32(cur_op, -4));
+                else
+                    target->o = check;
+                goto NEXT;
+            }
             OP(sp_guardnonzero): {
                 MVMRegister *target = &GET_REG(cur_op, 0);
                 MVMint64 check = GET_REG(cur_op, 2).i64;

@@ -923,6 +923,10 @@ sp_guardnotobj   .s w(obj) r(obj) sslot uint32 :maycausedeopt
 sp_guardjustconc .s w(obj) r(obj) uint32 :maycausedeopt
 sp_guardjusttype .s w(obj) r(obj) uint32 :maycausedeopt
 
+# Type guard on a constant. It checks the same as sp_guard, but the optimizer
+# never removes it, since rebless can change the type of a constant object.
+sp_guardconsttype .s w(obj) r(obj) sslot uint32 :maycausedeopt
+
 # Guards that the result of any custom operation was nonzero (e.g.  eq_s)
 sp_guardnonzero  .s w(int64) r(int64) uint32 :maycausedeopt
 

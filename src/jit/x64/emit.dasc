@@ -3246,7 +3246,7 @@ void MVM_jit_emit_guard(MVMThreadContext *tc, MVMJitCompiler *compiler, MVMJitGr
         MVMint16 spesh_idx = guard->ins->operands[op == MVM_OP_sp_guardsf ? 1 : 2].lit_i16;
         | get_spesh_slot TMP2, spesh_idx;
     }
-    if (op == MVM_OP_sp_guard) {
+    if (op == MVM_OP_sp_guard || op == MVM_OP_sp_guardconsttype) {
         /* object in question should just match the type, so it shouldn't
          * be zero, and the STABLE should be equal to the value in the spesh
          * slot */

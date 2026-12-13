@@ -2463,6 +2463,19 @@ static void emit_resume_state_guards(MVMThreadContext *tc, compile_state *cs,
     MVMRegister value = ((MVMTracked *)v->tracked)->body.value;
     emit_loaded_value_guards(tc, cs, v, temp, value, MVM_CALLSITE_ARG_OBJ);
 }
+/* A literal object's identity is fixed, but rebless can change its type, so
+ * a type guard requested on a literal object is still emitted. */
+static void emit_literal_guards(MVMThreadContext *tc, compile_state *cs,
+        MVMDispProgramRecordingValue *v, MVMuint32 value_index) {
+    if (v->literal.kind != MVM_CALLSITE_ARG_OBJ || !v->guard_type)
+        return;
+    MVMObject *value = v->literal.value.o;
+    MVMDispProgramOp op;
+    op.code = MVMDispOpcodeGuardTempType;
+    op.temp_guard.temp = get_temp_holding_value(tc, cs, value_index);
+    op.temp_guard.checkee = add_program_constant_stable(tc, cs, STABLE(value));
+    MVM_VECTOR_PUSH(cs->ops, op);
+}
 static void emit_args_ops(MVMThreadContext *tc, MVMCallStackDispatchRecord *record,
         compile_state *cs, MVMuint32 callsite_idx) {
     /* Obtain the path to the capture we'll be invoking with. */
@@ -2854,6 +2867,9 @@ static void emit_value_guards(MVMThreadContext *tc, compile_state *cs,
         }
         else if (v->source == MVMDispProgramRecordingResumeStateValue) {
             emit_resume_state_guards(tc, cs, v, i);
+        }
+        else if (v->source == MVMDispProgramRecordingLiteralValue) {
+            emit_literal_guards(tc, cs, v, i);
         }
     }
 }

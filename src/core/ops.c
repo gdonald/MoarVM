@@ -13570,6 +13570,22 @@ static const MVMOpInfo MVM_op_infos[] = {
         { MVM_operand_write_reg | MVM_operand_obj, MVM_operand_read_reg | MVM_operand_obj, MVM_operand_uint32 }
     },
     {
+        MVM_OP_sp_guardconsttype,
+        "sp_guardconsttype",
+        4,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        { MVM_operand_write_reg | MVM_operand_obj, MVM_operand_read_reg | MVM_operand_obj, MVM_operand_spesh_slot, MVM_operand_uint32 }
+    },
+    {
         MVM_OP_sp_guardnonzero,
         "sp_guardnonzero",
         3,
@@ -15571,7 +15587,7 @@ static const MVMOpInfo MVM_op_infos[] = {
     },
 };
 
-static const unsigned short MVM_op_counts = 973;
+static const unsigned short MVM_op_counts = 974;
 
 static const MVMuint16 last_op_allowed = 837;
 

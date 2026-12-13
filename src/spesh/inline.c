@@ -560,6 +560,7 @@ static void tweak_guard_deopt_idx(MVMSpeshIns *ins, MVMuint32 add) {
     case MVM_OP_sp_guardobj:
     case MVM_OP_sp_guardnotobj:
     case MVM_OP_sp_guardhll:
+    case MVM_OP_sp_guardconsttype:
     case MVM_OP_sp_rebless:
         ins->operands[3].lit_ui32 += add;
         break;

@@ -247,6 +247,7 @@ void MVM_spesh_facts_guard_facts(MVMThreadContext *tc, MVMSpeshGraph *g, MVMSpes
     MVMSpeshFacts *facts    = &g->facts[ins->operands[0].reg.orig][ins->operands[0].reg.i];
 
     if (opcode == MVM_OP_sp_guard
+            || opcode == MVM_OP_sp_guardconsttype
             || opcode == MVM_OP_sp_guardconc
             || opcode == MVM_OP_sp_guardtype) {
         facts->flags |= MVM_SPESH_FACT_KNOWN_TYPE;
@@ -740,6 +741,7 @@ static void add_bb_facts(MVMThreadContext *tc, MVMSpeshGraph *g, MVMSpeshBB *bb,
                 ins->operands[4].reg.orig, ins->operands[4].reg.i);
             break;
         case MVM_OP_sp_guard:
+        case MVM_OP_sp_guardconsttype:
         case MVM_OP_sp_guardconc:
         case MVM_OP_sp_guardtype:
         case MVM_OP_sp_guardobj:
