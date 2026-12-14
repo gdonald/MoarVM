@@ -228,6 +228,12 @@ struct MVMInstance {
     MVMAllocSafepointFreeListEntry *free_at_safepoint;
     uv_mutex_t mutex_free_at_safepoint;
 
+    /* Dispatch programs removed from their inline caches, and a mutex to
+     * guard access to the list. A full collection frees those it did not
+     * mark. */
+    MVM_VECTOR_DECL(MVMDispProgram *, retired_dps);
+    uv_mutex_t mutex_retired_dps;
+
     /* Whether the --full-cleanup flag was passed. */
     MVMuint32 full_cleanup;
 

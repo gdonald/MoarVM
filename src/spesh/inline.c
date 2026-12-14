@@ -63,6 +63,15 @@ static int is_static_frame_inlineable(MVMThreadContext *tc, MVMSpeshGraph *inlin
         return 0;
     }
 
+    /* A frame not yet entered at the current instrumentation level may hold
+     * inline cache entries and specializations from before a dispatch
+     * invalidation. The instance level cannot change while the specializer
+     * works, so a frame at the current level stays fresh. */
+    if (target_sf->body.instrumentation_level != tc->instance->instrumentation_level) {
+        *no_inline_reason = "the frame is not at the current instrumentation level";
+        return 0;
+    }
+
     /* Check frame is not marked as not being allowed to be inlined. */
     if (target_sf->body.no_inline) {
         *no_inline_reason = "the frame is marked as no-inline";

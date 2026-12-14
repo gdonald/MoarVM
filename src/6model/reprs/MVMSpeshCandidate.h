@@ -8,7 +8,7 @@ struct MVMSpeshCandidateBody {
     MVMSpeshStatsType *type_tuple;
 
     /* Has the candidated been discarded? */
-    MVMuint8 discarded;
+    AO_t discarded;
 
     /* Length of the specialized bytecode in bytes. */
     MVMuint32 bytecode_size;

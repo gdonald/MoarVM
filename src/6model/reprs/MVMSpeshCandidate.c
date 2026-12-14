@@ -57,6 +57,8 @@ static void gc_mark(MVMThreadContext *tc, MVMSTable *st, void *data, MVMGCWorkli
     for (i = 0; i < candidate->num_inlines; i++) {
         MVM_gc_worklist_add(tc, worklist, &(candidate->inlines[i].sf));
     }
+    for (i = 0; i < candidate->num_resume_inits; i++)
+        MVM_disp_program_mark(tc, candidate->resume_inits[i].dp, worklist, NULL);
 }
 
 /* Called by the VM in order to free memory associated with this object. */
@@ -203,6 +205,14 @@ void MVM_spesh_candidate_add(MVMThreadContext *tc, MVMSpeshPlanned *p) {
     MVMSpeshCandidate **new_candidate_list;
     MVMStaticFrameSpesh *spesh;
     MVMuint64 start_time = 0, spesh_time = 0, jit_time = 0, end_time;
+
+    /* A frame not yet entered at the current instrumentation level may hold
+     * inline cache entries from before a dispatch invalidation, and its next
+     * entry discards its specializations. Skip it. The instance level cannot
+     * change while the specializer works, so a frame at the current level
+     * stays fresh until the candidate is installed. */
+    if (p->sf->body.instrumentation_level != tc->instance->instrumentation_level)
+        return;
 
     /* If we've reached our specialization limit, don't continue. */
     MVMint32 spesh_produced = ++tc->instance->spesh_produced;
@@ -396,8 +406,14 @@ void MVM_spesh_candidate_discard_existing(MVMThreadContext *tc, MVMStaticFrame *
     if (spesh) {
         MVMuint32 num_candidates = spesh->body.num_spesh_candidates;
         MVMuint32 i;
-        for (i = 0; i < num_candidates; i++)
-            spesh->body.spesh_candidates[i]->body.discarded = 1;
+        MVMuint32 discarded_live = 0;
+        for (i = 0; i < num_candidates; i++) {
+            MVMSpeshCandidate *cand = spesh->body.spesh_candidates[i];
+            if (MVM_trycas(&cand->body.discarded, 0, 1))
+                discarded_live = 1;
+        }
+        if (discarded_live)
+            MVM_incr(&spesh->body.num_discards);
         MVM_spesh_arg_guard_discard(tc, sf);
     }
 }

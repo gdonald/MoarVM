@@ -94,6 +94,7 @@ struct MVMDispInlineCacheEntryPolymorphicDispatchFlattening {
 #define MVM_INLINE_CACHE_MAX_POLY 64
 
 void MVM_disp_inline_cache_setup(MVMThreadContext *tc, MVMStaticFrame *sf);
+void MVM_disp_inline_cache_reset(MVMThreadContext *tc, MVMStaticFrame *sf);
 void MVM_disp_inline_cache_mark(MVMThreadContext *tc, MVMDispInlineCache *cache,
         MVMGCWorklist *worklist);
 MVMObject * MVM_disp_inline_cache_get_lex_resolution(MVMThreadContext *tc, MVMStaticFrame *sf,

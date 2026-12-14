@@ -945,8 +945,9 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
                 MVM_disp_resume_mark_resumption_state(tc, &(disp_record->resumption_state),
                         worklist, snapshot);
                 if (disp_record->produced_dp) {
-                    if (!disp_record->produced_dp_installed)
-                        MVM_disp_program_mark(tc, disp_record->produced_dp, worklist, snapshot);
+                    /* Mark it even when installed, since an inline cache reset
+                     * may have retired it while this record still uses it. */
+                    MVM_disp_program_mark(tc, disp_record->produced_dp, worklist, snapshot);
                     if (disp_record->temps)
                         MVM_disp_program_mark_record_temps(tc, disp_record->produced_dp,
                                 disp_record->temps, worklist, snapshot);
@@ -956,6 +957,8 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
             case MVM_CALLSTACK_RECORD_DISPATCH_RUN: {
                 MVMCallStackDispatchRun *disp_run = (MVMCallStackDispatchRun *)record;
                 MVMDispProgram *dp = disp_run->chosen_dp;
+                if (dp)
+                    MVM_disp_program_mark(tc, dp, worklist, snapshot);
                 if (dp)
                     MVM_disp_program_mark_run_temps(tc, dp,
                             disp_run->temp_mark_callsite, disp_run->temps,
@@ -1004,6 +1007,7 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
                 MVMCallStackDeoptedResumeInit *dri = (MVMCallStackDeoptedResumeInit *)record;
                 add_collectable(tc, worklist, snapshot, dri->state,
                         "Deoptimized dispatch resume init state");
+                MVM_disp_program_mark(tc, dri->dp, worklist, snapshot);
                 MVMCallsite *cs = dri->dpr->init_callsite;
                 MVMDispProgramResumptionInitValue *init_values = dri->dpr->init_values;
                 MVMuint16 flagi;
