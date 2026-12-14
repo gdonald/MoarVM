@@ -28,6 +28,9 @@ struct MVMStaticFrameSpeshBody {
      * specialized. Used to decide whether we'll directly allocate this frame
      * on the heap. */
     MVMuint32 num_heap_promotions;
+
+    /* Number of times the existing specializations were discarded. */
+    MVMuint32 num_discards;
 };
 struct MVMStaticFrameSpesh {
     MVMObject common;

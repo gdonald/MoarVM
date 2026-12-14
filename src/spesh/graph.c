@@ -1544,6 +1544,10 @@ void MVM_spesh_graph_mark(MVMThreadContext *tc, MVMSpeshGraph *g, MVMGCWorklist 
     for (MVMuint32 k = 0; k < g->num_inlines; k++)
         MVM_gc_worklist_add(tc, worklist, &(g->inlines[k].sf));
 
+    /* Mark dispatch programs held for resumptions. */
+    for (MVMuint32 k = 0; k < MVM_VECTOR_ELEMS(g->resume_inits); k++)
+        MVM_disp_program_mark(tc, g->resume_inits[k].dp, worklist, NULL);
+
     /* Mark spesh candidate. */
     if (g->cand)
         MVM_gc_worklist_add(tc, worklist, &(g->cand));

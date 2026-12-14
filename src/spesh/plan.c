@@ -6,6 +6,8 @@ static MVMint32 have_existing_specialization(MVMThreadContext *tc, MVMStaticFram
     MVMStaticFrameSpesh *sfs = sf->body.spesh;
     MVMuint32 i;
     for (i = 0; i < sfs->body.num_spesh_candidates; i++) {
+        if (sfs->body.spesh_candidates[i]->body.discarded)
+            continue;
         if (sfs->body.spesh_candidates[i]->body.cs == cs) {
             /* Callsite matches. Is it a matching certain specialization? */
             MVMSpeshStatsType *cand_type_tuple = sfs->body.spesh_candidates[i]->body.type_tuple;
@@ -33,6 +35,7 @@ static void add_planned(MVMThreadContext *tc, MVMSpeshPlan *plan, MVMSpeshPlanne
                         MVMuint32 num_type_stats) {
     MVMSpeshPlanned *p;
     if (sf->body.bytecode_size > MVM_SPESH_MAX_BYTECODE_SIZE ||
+        sf->body.spesh->body.num_discards > MVM_SPESH_MAX_DISCARDS ||
         have_existing_specialization(tc, sf, cs_stats->cs, type_tuple)) {
         /* Clean up allocated memory.
          * NB - the only caller is plan_for_cs, which means that we could do the

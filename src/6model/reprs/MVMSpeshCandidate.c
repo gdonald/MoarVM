@@ -57,6 +57,8 @@ static void gc_mark(MVMThreadContext *tc, MVMSTable *st, void *data, MVMGCWorkli
     for (i = 0; i < candidate->num_inlines; i++) {
         MVM_gc_worklist_add(tc, worklist, &(candidate->inlines[i].sf));
     }
+    for (i = 0; i < candidate->num_resume_inits; i++)
+        MVM_disp_program_mark(tc, candidate->resume_inits[i].dp, worklist, NULL);
 }
 
 /* Called by the VM in order to free memory associated with this object. */
@@ -398,6 +400,8 @@ void MVM_spesh_candidate_discard_existing(MVMThreadContext *tc, MVMStaticFrame *
         MVMuint32 i;
         for (i = 0; i < num_candidates; i++)
             spesh->body.spesh_candidates[i]->body.discarded = 1;
+        if (num_candidates)
+            spesh->body.num_discards++;
         MVM_spesh_arg_guard_discard(tc, sf);
     }
 }

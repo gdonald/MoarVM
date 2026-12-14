@@ -669,6 +669,56 @@ MVMuint32 MVM_disp_inline_cache_get_slot(MVMThreadContext *tc, MVMStaticFrame *s
     return bytecode_offset >> cache->bit_shift;
 }
 
+/* Moves the dispatch programs of an inline cache entry to the retired list. */
+static void retire_entry_dps(MVMThreadContext *tc, MVMDispInlineCacheEntry *entry) {
+    if (entry->run_dispatch == dispatch_monomorphic) {
+        MVM_disp_program_retire(tc,
+            ((MVMDispInlineCacheEntryMonomorphicDispatch *)entry)->dp);
+    }
+    else if (entry->run_dispatch == dispatch_monomorphic_flattening) {
+        MVM_disp_program_retire(tc,
+            ((MVMDispInlineCacheEntryMonomorphicDispatchFlattening *)entry)->dp);
+    }
+    else if (entry->run_dispatch == dispatch_polymorphic) {
+        MVMDispInlineCacheEntryPolymorphicDispatch *poly =
+            (MVMDispInlineCacheEntryPolymorphicDispatch *)entry;
+        for (MVMuint32 i = 0; i < poly->num_dps; i++)
+            MVM_disp_program_retire(tc, poly->dps[i]);
+    }
+    else if (entry->run_dispatch == dispatch_polymorphic_flattening) {
+        MVMDispInlineCacheEntryPolymorphicDispatchFlattening *poly =
+            (MVMDispInlineCacheEntryPolymorphicDispatchFlattening *)entry;
+        for (MVMuint32 i = 0; i < poly->num_dps; i++)
+            MVM_disp_program_retire(tc, poly->dps[i]);
+    }
+}
+
+/* Returns every dispatch entry of the static frame's inline cache to its
+ * unlinked state, so the next dispatch at each site records a new program.
+ * A dispatch in progress or a specialization may still use the old
+ * programs, so they are retired and freed by a later full collection. */
+void MVM_disp_inline_cache_reset(MVMThreadContext *tc, MVMStaticFrame *sf) {
+    MVMDispInlineCache *cache = &(sf->body.inline_cache);
+    for (MVMuint32 i = 0; i < cache->num_entries; i++) {
+        MVMDispInlineCacheEntry *entry = cache->entries[i];
+        MVMDispInlineCacheEntry *unlinked;
+        if (!entry || entry->run_getlexstatic == getlexstatic_initial ||
+                entry->run_getlexstatic == getlexstatic_resolved ||
+                entry->run_dispatch == dispatch_initial ||
+                entry->run_dispatch == dispatch_initial_flattening)
+            continue;
+        else if (entry->run_dispatch == dispatch_monomorphic_flattening ||
+                entry->run_dispatch == dispatch_polymorphic_flattening)
+            unlinked = &unlinked_dispatch_flattening;
+        else
+            unlinked = &unlinked_dispatch;
+        if (MVM_trycas(&(cache->entries[i]), entry, unlinked)) {
+            retire_entry_dps(tc, entry);
+            cleanup_entry(tc, entry, 0);
+        }
+    }
+}
+
 /* GC-mark an inline cache entry. */
 void MVM_disp_inline_cache_mark(MVMThreadContext *tc, MVMDispInlineCache *cache,
         MVMGCWorklist *worklist) {

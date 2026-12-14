@@ -92,7 +92,9 @@ static void instrumentation_level_barrier(MVMThreadContext *tc, MVMStaticFrame *
         /* Re-check instrumentation level in case of races. */
         if (static_frame->body.instrumentation_level != tc->instance->instrumentation_level) {
             /* Prepare and verify if needed. */
-            if (static_frame->body.instrumentation_level == 0)
+            MVMuint32 was_prepared = static_frame->body.instrumentation_level != 0;
+            MVMuint8 *old_bytecode = static_frame->body.bytecode;
+            if (!was_prepared)
                 prepare_and_verify_static_frame(tc, static_frame);
 
             /* Add profiling instrumentation if needed. */
@@ -110,8 +112,17 @@ static void instrumentation_level_barrier(MVMThreadContext *tc, MVMStaticFrame *
                  * again at some point, a solution for this problem must be found. */
                 MVM_profile_ensure_uninstrumented(tc, static_frame);
 
-            /* Set up inline cache for the frame. */
-            MVM_disp_inline_cache_setup(tc, static_frame);
+            /* Set up inline cache for the frame. If the bytecode is the one
+             * the cache was set up for, the level was raised to invalidate
+             * dispatch results, so reset the cache and drop the
+             * specializations that were built from it. */
+            if (was_prepared && static_frame->body.bytecode == old_bytecode) {
+                MVM_disp_inline_cache_reset(tc, static_frame);
+                MVM_spesh_candidate_discard_existing(tc, static_frame);
+            }
+            else {
+                MVM_disp_inline_cache_setup(tc, static_frame);
+            }
 
             /* Mark frame as being at the current instrumentation level. */
             MVM_barrier();
@@ -452,6 +463,39 @@ static void report_outer_conflict(MVMThreadContext *tc, MVMStaticFrame *static_f
 }
 
 /* Dispatches execution to the specified code object with the specified args. */
+/* Invalidates every recorded dispatch program and every specialization, for
+ * when an object that dispatch programs may hold as a constant changed in a
+ * way no guard checks. Each static frame resets its inline cache and drops
+ * its specializations the next time it is entered. Frames already running on
+ * this thread are deoptimized and have their inline caches reset now. */
+void MVM_frame_invalidate_dispatch(MVMThreadContext *tc) {
+    /* Wait for the specializer to finish its current work, so it does not
+     * install a specialization built from the caches being invalidated. */
+    MVM_gc_mark_thread_blocked(tc);
+    uv_mutex_lock(&(tc->instance->mutex_spesh_sync));
+    while (tc->instance->spesh_working != 0)
+        uv_cond_wait(&(tc->instance->cond_spesh_sync), &(tc->instance->mutex_spesh_sync));
+    tc->instance->instrumentation_level++;
+    uv_mutex_unlock(&(tc->instance->mutex_spesh_sync));
+    MVM_gc_mark_thread_unblocked(tc);
+
+    MVM_spesh_deopt_all(tc);
+
+    MVMCallStackIterator iter;
+    MVM_callstack_iter_frame_init(tc, &iter, tc->stack_top);
+    while (MVM_callstack_iter_move_next(tc, &iter)) {
+        MVMFrame *frame = MVM_callstack_iter_current_frame(tc, &iter);
+        MVM_disp_inline_cache_reset(tc, frame->static_info);
+        MVM_spesh_candidate_discard_existing(tc, frame->static_info);
+        MVMSpeshCandidate *cand = frame->spesh_cand;
+        if (cand)
+            for (MVMuint32 i = 0; i < cand->body.num_inlines; i++) {
+                MVM_disp_inline_cache_reset(tc, cand->body.inlines[i].sf);
+                MVM_spesh_candidate_discard_existing(tc, cand->body.inlines[i].sf);
+            }
+    }
+}
+
 void MVM_frame_dispatch(MVMThreadContext *tc, MVMCode *code, MVMArgs args, MVMint32 spesh_cand) {
     /* Did we get given a specialization? */
     MVMStaticFrame *static_frame = code->body.sf;

@@ -957,6 +957,8 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
                 MVMCallStackDispatchRun *disp_run = (MVMCallStackDispatchRun *)record;
                 MVMDispProgram *dp = disp_run->chosen_dp;
                 if (dp)
+                    MVM_disp_program_mark(tc, dp, worklist, snapshot);
+                if (dp)
                     MVM_disp_program_mark_run_temps(tc, dp,
                             disp_run->temp_mark_callsite, disp_run->temps,
                             worklist, snapshot);
@@ -1004,6 +1006,7 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
                 MVMCallStackDeoptedResumeInit *dri = (MVMCallStackDeoptedResumeInit *)record;
                 add_collectable(tc, worklist, snapshot, dri->state,
                         "Deoptimized dispatch resume init state");
+                MVM_disp_program_mark(tc, dri->dp, worklist, snapshot);
                 MVMCallsite *cs = dri->dpr->init_callsite;
                 MVMDispProgramResumptionInitValue *init_values = dri->dpr->init_values;
                 MVMuint16 flagi;

@@ -177,6 +177,10 @@ MVMInstance * MVM_vm_create_instance(void) {
     instance->free_at_safepoint = NULL;
     init_mutex(instance->mutex_free_at_safepoint, "safepoint free list");
 
+    /* Retired dispatch programs. */
+    MVM_VECTOR_INIT(instance->retired_dps, 0);
+    init_mutex(instance->mutex_retired_dps, "retired dispatch programs");
+
     /* Set up REPR registry mutex. */
     init_mutex(instance->mutex_repr_registry, "REPR registry");
     MVM_index_hash_build(instance->main_thread, &instance->repr_hash, MVM_REPR_CORE_COUNT);
@@ -830,6 +834,12 @@ void MVM_vm_destroy_instance(MVMInstance *instance) {
     /* Clean up safepoint free list. */
     uv_mutex_destroy(&instance->mutex_free_at_safepoint);
     MVM_alloc_safepoint(instance->main_thread);
+
+    /* Clean up retired dispatch programs. */
+    for (MVMuint32 i = 0; i < MVM_VECTOR_ELEMS(instance->retired_dps); i++)
+        MVM_disp_program_destroy(instance->main_thread, instance->retired_dps[i]);
+    MVM_VECTOR_DESTROY(instance->retired_dps);
+    uv_mutex_destroy(&instance->mutex_retired_dps);
 
     /* Destroy main thread contexts and thread list mutex. */
     MVM_tc_destroy(instance->main_thread);

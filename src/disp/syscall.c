@@ -608,6 +608,21 @@ static MVMDispSysCall dispatcher_do_not_install = {
     .expected_concrete = {0}
 };
 
+/* dispatcher-invalidate */
+static void dispatcher_invalidate_impl(MVMThreadContext *tc, MVMArgs arg_info) {
+    MVM_frame_invalidate_dispatch(tc);
+    MVM_args_set_result_obj(tc, tc->instance->VMNull, MVM_RETURN_CURRENT_FRAME);
+}
+static MVMDispSysCall dispatcher_invalidate = {
+    .c_name = "dispatcher-invalidate",
+    .implementation = dispatcher_invalidate_impl,
+    .min_args = 0,
+    .max_args = 0,
+    .expected_kinds = {0},
+    .expected_reprs = {0},
+    .expected_concrete = {0}
+};
+
 /* boolify-bigint */
 static void boolify_bigint_impl(MVMThreadContext *tc, MVMArgs arg_info) {
     MVMObject *obj = get_obj_arg(arg_info, 0);
@@ -1704,6 +1719,7 @@ void MVM_disp_syscall_setup(MVMThreadContext *tc) {
     add_to_hash(tc, &dispatcher_resume_after_bind);
     add_to_hash(tc, &dispatcher_inline_cache_size);
     add_to_hash(tc, &dispatcher_do_not_install);
+    add_to_hash(tc, &dispatcher_invalidate);
     add_to_hash(tc, &boolify_bigint);
     add_to_hash(tc, &boolify_boxed_int);
     add_to_hash(tc, &boolify_boxed_num);

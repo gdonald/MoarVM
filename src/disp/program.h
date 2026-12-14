@@ -344,6 +344,11 @@ struct MVMDispProgram {
     /* Resumptions, if any, ordered innermost first. */
     MVMDispProgramResumption *resumptions;
     MVMuint32 num_resumptions;
+
+    /* The sequence number of the last garbage collection that marked this
+     * program. A retired program a full collection did not mark is no longer
+     * in use and is freed. */
+    MVMuint32 gc_seen_seq;
 };
 
 /* Various kinds of constant we use during a dispatch program, to let us keep
@@ -703,6 +708,8 @@ void MVM_disp_program_mark_record_temps(MVMThreadContext *tc, MVMDispProgram *dp
 void MVM_disp_program_mark_outcome(MVMThreadContext *tc, MVMDispProgramOutcome *outcome,
         MVMGCWorklist *worklist, MVMHeapSnapshotState *snapshot);
 void MVM_disp_program_destroy(MVMThreadContext *tc, MVMDispProgram *dp);
+void MVM_disp_program_retire(MVMThreadContext *tc, MVMDispProgram *dp);
+void MVM_disp_program_free_retired(MVMThreadContext *tc);
 void MVM_disp_program_recording_destroy(MVMThreadContext *tc, MVMDispProgramRecording *rec);
 
 const char *MVM_disp_opcode_to_name(MVMDispProgramOpcode op);

@@ -172,6 +172,11 @@ static void finish_gc(MVMThreadContext *tc, MVMuint8 gen, MVMuint8 is_coordinato
 
         if (gen == MVMGCGenerations_Both) {
             MVMThread *cur_thread = (MVMThread *)MVM_load(&tc->instance->threads);
+
+            /* Free retired dispatch programs this collection did not mark,
+             * unless the specializer may be translating one right now. */
+            if (!tc->instance->spesh_working)
+                MVM_disp_program_free_retired(tc);
             GCDEBUG_LOG(tc, MVM_GC_DEBUG_ORCHESTRATE,
                 "Thread %d run %d : Co-ordinator handling inter-gen root cleanup\n");
             while (cur_thread) {
