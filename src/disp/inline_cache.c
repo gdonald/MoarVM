@@ -700,21 +700,27 @@ static void retire_entry_dps(MVMThreadContext *tc, MVMDispInlineCacheEntry *entr
 void MVM_disp_inline_cache_reset(MVMThreadContext *tc, MVMStaticFrame *sf) {
     MVMDispInlineCache *cache = &(sf->body.inline_cache);
     for (MVMuint32 i = 0; i < cache->num_entries; i++) {
-        MVMDispInlineCacheEntry *entry = cache->entries[i];
-        MVMDispInlineCacheEntry *unlinked;
-        if (!entry || entry->run_getlexstatic == getlexstatic_initial ||
-                entry->run_getlexstatic == getlexstatic_resolved ||
-                entry->run_dispatch == dispatch_initial ||
-                entry->run_dispatch == dispatch_initial_flattening)
-            continue;
-        else if (entry->run_dispatch == dispatch_monomorphic_flattening ||
-                entry->run_dispatch == dispatch_polymorphic_flattening)
-            unlinked = &unlinked_dispatch_flattening;
-        else
-            unlinked = &unlinked_dispatch;
-        if (MVM_trycas(&(cache->entries[i]), entry, unlinked)) {
-            retire_entry_dps(tc, entry);
-            cleanup_entry(tc, entry, 0);
+        /* Another thread may replace the entry between the read and the swap,
+         * possibly with one that keeps the old programs, so retry until the
+         * swap succeeds or the entry holds no programs. */
+        while (1) {
+            MVMDispInlineCacheEntry *entry = cache->entries[i];
+            MVMDispInlineCacheEntry *unlinked;
+            if (!entry || entry->run_getlexstatic == getlexstatic_initial ||
+                    entry->run_getlexstatic == getlexstatic_resolved ||
+                    entry->run_dispatch == dispatch_initial ||
+                    entry->run_dispatch == dispatch_initial_flattening)
+                break;
+            else if (entry->run_dispatch == dispatch_monomorphic_flattening ||
+                    entry->run_dispatch == dispatch_polymorphic_flattening)
+                unlinked = &unlinked_dispatch_flattening;
+            else
+                unlinked = &unlinked_dispatch;
+            if (MVM_trycas(&(cache->entries[i]), entry, unlinked)) {
+                retire_entry_dps(tc, entry);
+                cleanup_entry(tc, entry, 0);
+                break;
+            }
         }
     }
 }
