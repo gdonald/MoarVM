@@ -945,8 +945,9 @@ static void mark(MVMThreadContext *tc, MVMCallStackRecord *from_record, MVMGCWor
                 MVM_disp_resume_mark_resumption_state(tc, &(disp_record->resumption_state),
                         worklist, snapshot);
                 if (disp_record->produced_dp) {
-                    if (!disp_record->produced_dp_installed)
-                        MVM_disp_program_mark(tc, disp_record->produced_dp, worklist, snapshot);
+                    /* Mark it even when installed, since an inline cache reset
+                     * may have retired it while this record still uses it. */
+                    MVM_disp_program_mark(tc, disp_record->produced_dp, worklist, snapshot);
                     if (disp_record->temps)
                         MVM_disp_program_mark_record_temps(tc, disp_record->produced_dp,
                                 disp_record->temps, worklist, snapshot);

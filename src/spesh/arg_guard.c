@@ -382,21 +382,21 @@ void MVM_spesh_arg_guard_regenerate(MVMThreadContext *tc, AO_t *guard_ptr,
     assert(tree->used_nodes <= tree->num_nodes);
 
     /* Install the produced argument guard. */
-    if (*guard_ptr) {
-        /* Ensure that the tree is already fully out of our cache.
-         * This is not necessary on x86_64, which has
-         * Total Store Ordering, but architectures like ARM are weaker
-         * and other cores can observe older contents of the tree nodes
-         * array after seeing the new value of the pointer. */
-        MVM_barrier();
-        MVMSpeshArgGuard *prev = (MVMSpeshArgGuard *)MVM_load(guard_ptr);
-        MVM_store(guard_ptr, tree);
+    /* Ensure that the tree is already fully out of our cache.
+     * This is not necessary on x86_64, which has
+     * Total Store Ordering, but architectures like ARM are weaker
+     * and other cores can observe older contents of the tree nodes
+     * array after seeing the new value of the pointer. */
+    MVM_barrier();
+
+    /* Swap atomically, so that when another thread discards the guard at the
+     * same time, each old guard is freed only once. */
+    MVMSpeshArgGuard *prev;
+    do {
+        prev = (MVMSpeshArgGuard *)MVM_load(guard_ptr);
+    } while (MVM_casptr(guard_ptr, prev, tree) != prev);
+    if (prev)
         MVM_spesh_arg_guard_destroy(tc, prev, 1);
-    }
-    else {
-        MVM_barrier();
-        MVM_store(guard_ptr, tree);
-    }
 
     /* Clean up working state. */
     for (i = 0; i < MVM_VECTOR_ELEMS(by_callsite); i++)
@@ -653,8 +653,15 @@ void MVM_spesh_arg_guard_destroy(MVMThreadContext *tc, MVMSpeshArgGuard *ag, MVM
  * candidates will no longer be reachable. */
 void MVM_spesh_arg_guard_discard(MVMThreadContext *tc, MVMStaticFrame *sf) {
     MVMStaticFrameSpesh *spesh = sf->body.spesh;
-    if (spesh && spesh->body.spesh_arg_guard) {
-        MVM_spesh_arg_guard_destroy(tc, (MVMSpeshArgGuard *)MVM_load(&spesh->body.spesh_arg_guard), 1);
-        MVM_store(&spesh->body.spesh_arg_guard, NULL);
+    if (spesh) {
+        /* Swap atomically, so that when the specializer replaces the guard at
+         * the same time, each old guard is freed only once. */
+        MVMSpeshArgGuard *prev;
+        do {
+            prev = (MVMSpeshArgGuard *)MVM_load(&spesh->body.spesh_arg_guard);
+            if (!prev)
+                return;
+        } while (MVM_casptr(&spesh->body.spesh_arg_guard, prev, NULL) != prev);
+        MVM_spesh_arg_guard_destroy(tc, prev, 1);
     }
 }

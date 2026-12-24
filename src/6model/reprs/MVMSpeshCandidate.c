@@ -206,6 +206,14 @@ void MVM_spesh_candidate_add(MVMThreadContext *tc, MVMSpeshPlanned *p) {
     MVMStaticFrameSpesh *spesh;
     MVMuint64 start_time = 0, spesh_time = 0, jit_time = 0, end_time;
 
+    /* A frame not yet entered at the current instrumentation level may hold
+     * inline cache entries from before a dispatch invalidation, and its next
+     * entry discards its specializations. Skip it. The instance level cannot
+     * change while the specializer works, so a frame at the current level
+     * stays fresh until the candidate is installed. */
+    if (p->sf->body.instrumentation_level != tc->instance->instrumentation_level)
+        return;
+
     /* If we've reached our specialization limit, don't continue. */
     MVMint32 spesh_produced = ++tc->instance->spesh_produced;
     if (tc->instance->spesh_limit)
