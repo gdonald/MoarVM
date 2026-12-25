@@ -323,7 +323,7 @@ void MVM_spesh_arg_guard_regenerate(MVMThreadContext *tc, AO_t *guard_ptr,
         /* Skip discarded candidates. */
         MVMSpeshCandidate *cand = candidates[i];
         MVMint32 found = -1;
-        if (cand->body.discarded)
+        if (MVM_load(&cand->body.discarded))
             continue;
 
         /* See if we already have a candidate for this. */

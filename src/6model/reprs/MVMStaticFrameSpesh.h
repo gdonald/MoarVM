@@ -30,7 +30,7 @@ struct MVMStaticFrameSpeshBody {
     MVMuint32 num_heap_promotions;
 
     /* Number of times the existing specializations were discarded. */
-    MVMuint32 num_discards;
+    AO_t num_discards;
 };
 struct MVMStaticFrameSpesh {
     MVMObject common;

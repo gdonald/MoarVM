@@ -409,13 +409,11 @@ void MVM_spesh_candidate_discard_existing(MVMThreadContext *tc, MVMStaticFrame *
         MVMuint32 discarded_live = 0;
         for (i = 0; i < num_candidates; i++) {
             MVMSpeshCandidate *cand = spesh->body.spesh_candidates[i];
-            if (!cand->body.discarded) {
-                cand->body.discarded = 1;
+            if (MVM_trycas(&cand->body.discarded, 0, 1))
                 discarded_live = 1;
-            }
         }
         if (discarded_live)
-            spesh->body.num_discards++;
+            MVM_incr(&spesh->body.num_discards);
         MVM_spesh_arg_guard_discard(tc, sf);
     }
 }

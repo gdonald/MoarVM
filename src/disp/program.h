@@ -348,7 +348,7 @@ struct MVMDispProgram {
     /* The sequence number of the last garbage collection that marked this
      * program. A retired program a full collection did not mark is no longer
      * in use and is freed. */
-    MVMuint32 gc_seen_seq;
+    AO_t gc_seen_seq;
 };
 
 /* Various kinds of constant we use during a dispatch program, to let us keep

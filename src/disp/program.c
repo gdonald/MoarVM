@@ -2874,7 +2874,7 @@ static void process_recording(MVMThreadContext *tc, MVMCallStackDispatchRecord *
     /* Allocate the dispatch program and space for any new resumptions that
      * it has set up for the future. */
     MVMDispProgram *dp = MVM_malloc(sizeof(MVMDispProgram));
-    dp->gc_seen_seq = 0;
+    MVM_store(&dp->gc_seen_seq, 0);
     dp->num_resumptions = MVM_VECTOR_ELEMS(record->rec.resume_inits);
     dp->resumptions = dp->num_resumptions
             ? MVM_calloc(dp->num_resumptions, sizeof(MVMDispProgramResumption))
@@ -3638,7 +3638,9 @@ rejection:
 void MVM_disp_program_mark(MVMThreadContext *tc, MVMDispProgram *dp, MVMGCWorklist *worklist,
         MVMHeapSnapshotState *snapshot) {
     MVMuint32 i;
-    dp->gc_seen_seq = (MVMuint32)MVM_load(&tc->instance->gc_seq_number);
+    AO_t seq = MVM_load(&tc->instance->gc_seq_number);
+    if (MVM_load(&dp->gc_seen_seq) != seq)
+        MVM_store(&dp->gc_seen_seq, seq);
     for (i = 0; i < dp->num_gc_constants; i++)
         add_collectable(tc, worklist, snapshot, dp->gc_constants[i],
                 "Dispatch program GC constant");
@@ -3818,11 +3820,11 @@ void MVM_disp_program_retire(MVMThreadContext *tc, MVMDispProgram *dp) {
  * not mark. Called by the coordinator after marking, while the world is
  * stopped. */
 void MVM_disp_program_free_retired(MVMThreadContext *tc) {
-    MVMuint32 seq = (MVMuint32)MVM_load(&tc->instance->gc_seq_number);
+    AO_t seq = MVM_load(&tc->instance->gc_seq_number);
     MVMuint32 kept = 0;
     for (MVMuint32 i = 0; i < MVM_VECTOR_ELEMS(tc->instance->retired_dps); i++) {
         MVMDispProgram *dp = tc->instance->retired_dps[i];
-        if (dp->gc_seen_seq == seq)
+        if (MVM_load(&dp->gc_seen_seq) == seq)
             tc->instance->retired_dps[kept++] = dp;
         else
             MVM_disp_program_destroy(tc, dp);
