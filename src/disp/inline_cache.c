@@ -704,7 +704,8 @@ void MVM_disp_inline_cache_reset(MVMThreadContext *tc, MVMStaticFrame *sf) {
          * possibly with one that keeps the old programs, so retry until the
          * swap succeeds or the entry holds no programs. */
         while (1) {
-            MVMDispInlineCacheEntry *entry = cache->entries[i];
+            MVMDispInlineCacheEntry *entry =
+                (MVMDispInlineCacheEntry *)MVM_load(&cache->entries[i]);
             MVMDispInlineCacheEntry *unlinked;
             if (!entry || entry->run_getlexstatic == getlexstatic_initial ||
                     entry->run_getlexstatic == getlexstatic_resolved ||
