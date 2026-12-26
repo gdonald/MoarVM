@@ -1261,10 +1261,16 @@ void MVM_jit_emit_primitive(MVMThreadContext *tc, MVMJitCompiler *compiler, MVMJ
         MVMint16 b   = ins->operands[2].reg.orig;
         | mov rax, WORK[a];
         | mov rcx, WORK[b];
-        | cmp rcx, 0;
-        | jnz >1;
-        | throw_adhoc "Division by zero";
+        /* idiv raises SIGFPE for the smallest integer and -1. Negating wraps. */
+        | cmp rcx, -1;
+        | jne >1;
+        | neg rax;
+        | jmp >3;
         |1:
+        | cmp rcx, 0;
+        | jnz >2;
+        | throw_adhoc "Division by zero";
+        |2:
         /* either num < 0, or denom < 0, but not both */
         | setl dh;
         | cmp rax, 0;
@@ -1278,6 +1284,7 @@ void MVM_jit_emit_primitive(MVMThreadContext *tc, MVMJitCompiler *compiler, MVMJ
         | and r8b, cl;
         /* r8 = bias = (modulo != 0) & ((num < 0) ^ (denom < 0)) */
         | sub rax, r8;
+        |3:
         | mov WORK[dst], rax;
         break;
     }
@@ -1287,12 +1294,17 @@ void MVM_jit_emit_primitive(MVMThreadContext *tc, MVMJitCompiler *compiler, MVMJ
         MVMint16 b   = ins->operands[2].reg.orig;
         | mov rax, WORK[a];
         | mov rcx, WORK[b];
+        /* idiv raises SIGFPE for the smallest integer and -1. */
+        | xor edx, edx;
+        | cmp rcx, -1;
+        | je >2;
         | cmp rcx, 0;
         | jnz >1;
         | throw_adhoc "Modulation by zero";
         |1:
         | cqo;
         | idiv rcx;
+        |2:
         | mov WORK[dst], rdx;
         break;
     }

@@ -654,7 +654,11 @@ void MVM_interp_run(MVMThreadContext *tc, void (*initial_invoke)(MVMThreadContex
                  * than rounding towards zero. */
                 if (denom == 0)
                     MVM_exception_throw_adhoc(tc, "Division by zero");
-                if ((num < 0) ^ (denom < 0)) {
+                /* The smallest integer divided by -1 does not fit, and x86-64
+                 * division kills the process with SIGFPE. Negating wraps. */
+                if (denom == -1) {
+                    GET_REG(cur_op, 0).i64 = -num;
+                } else if ((num < 0) ^ (denom < 0)) {
                     if ((num % denom) != 0) {
                         GET_REG(cur_op, 0).i64 = num / denom - 1;
                     } else {
@@ -675,7 +679,8 @@ void MVM_interp_run(MVMThreadContext *tc, void (*initial_invoke)(MVMThreadContex
                 MVMint64 denom = GET_REG(cur_op, 4).i64;
                 if (denom == 0)
                     MVM_exception_throw_adhoc(tc, "Modulation by zero");
-                GET_REG(cur_op, 0).i64 = numer % denom;
+                /* The remainder for the smallest integer and -1 fails too. */
+                GET_REG(cur_op, 0).i64 = denom == -1 ? 0 : numer % denom;
                 cur_op += 6;
                 goto NEXT;
             }
@@ -815,10 +820,15 @@ void MVM_interp_run(MVMThreadContext *tc, void (*initial_invoke)(MVMThreadContex
             OP(lcm_i): {
                 MVMint64 a = GET_REG(cur_op, 2).i64, b = GET_REG(cur_op, 4).i64, c, a_ = a, b_ = b;
                 while ( b != 0 ) {
-                    c = a % b; a = b; b = c;
+                    c = b == -1 ? 0 : a % b; a = b; b = c;
                 }
                 c = a;
-                GET_REG(cur_op, 0).i64 = a_ / c * b_;
+                if (c == 0)
+                    GET_REG(cur_op, 0).i64 = 0;
+                else if (c == -1)
+                    GET_REG(cur_op, 0).i64 = -a_ * b_;
+                else
+                    GET_REG(cur_op, 0).i64 = a_ / c * b_;
                 cur_op += 6;
                 goto NEXT;
             }
